@@ -4,6 +4,7 @@ import { useStore } from '../data/store';
 import { computeStats } from '../lib/stats';
 import { acctNo, duration, fmtDateTime, money, price, reasonLabel } from '../lib/format';
 import { EmptyState, PageHeader, SidePill, SymbolBadge } from '../components/ui';
+import { TradeCard } from '../components/TradeCard';
 import type { Trade } from '../types';
 
 type Sort = 'close' | 'net';
@@ -90,8 +91,9 @@ function TradesBody() {
       </section>
 
       <section className="g" style={{ padding: '6px 0 0', overflow: 'hidden' }}>
-        {rows.length === 0 ? <EmptyState title="No trades match" text="Try clearing a filter or switching account." /> : (
-          <div className="scroll-x">
+        {rows.length === 0 ? <EmptyState title="No trades match" text="Try clearing a filter or switching account." /> : (<>
+          <div className="only-phone">{rows.map(t => <TradeCard key={`${t.accountId}:${t.id}`} t={t} />)}</div>
+          <div className="scroll-x only-desktop">
             <table style={{ minWidth: 1120 }}>
               <thead><tr><th>Symbol</th><th>Closed (IST)</th><th>Account</th><th style={{ textAlign: 'right' }}>Volume</th><th>Entry to exit</th><th>Held</th><th>Closed by</th><th>Tags</th><th style={{ textAlign: 'right' }}>Net P/L</th></tr></thead>
               <tbody>
@@ -110,7 +112,7 @@ function TradesBody() {
               </tbody>
             </table>
           </div>
-        )}
+        </>)}
         <div className="row between lbl" style={{ padding: '14px 18px', borderTop: '1px solid rgba(255,255,255,.06)' }}>
           <span>Showing {rows.length} of {trades.length}</span>
         </div>

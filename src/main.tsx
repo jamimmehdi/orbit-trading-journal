@@ -4,6 +4,11 @@ import { HashRouter } from 'react-router-dom';
 import App from './App';
 import './styles.css';
 
+// installable app: register the tiny service worker (production build only, so local development is never affected)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* not available, the page still works */ }); });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <HashRouter>

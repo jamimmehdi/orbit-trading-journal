@@ -7,6 +7,7 @@ import { acctNo, dayKey, fmtDay, fmtLong, fmtTime, money, num, reasonLabel } fro
 import { Bar, GRAD, PageHeader, Ring, SidePill, Spark, SymbolBadge, StatusBadge, EmptyState, phaseLabel } from '../components/ui';
 import { EquityChart } from '../components/EquityChart';
 import { MonthCalendar, type CalCell } from '../components/MonthCalendar';
+import { TradeCard } from '../components/TradeCard';
 
 // The Shell asks for an account first; remount when it changes so month and chart state never leak between accounts.
 export default function Overview() {
@@ -145,8 +146,9 @@ function OverviewBody({ account }: { account: Account }) {
 
       <section className="g" style={{ padding: '6px 0 8px', overflow: 'hidden' }}>
         <div className="row between" style={{ padding: '18px 22px 8px' }}><div className="disp h2">Recent trades</div><Link to="/trades" className="link">View all</Link></div>
-        {trades.length === 0 ? <EmptyState title="No trades on this account yet" text="Trades appear here after the extension syncs them." /> : (
-          <div className="scroll-x">
+        {trades.length === 0 ? <EmptyState title="No trades on this account yet" text="Trades appear here after the extension syncs them." /> : (<>
+          <div className="only-phone">{trades.slice(0, 6).map(t => <TradeCard key={`${t.accountId}:${t.id}`} t={t} />)}</div>
+          <div className="scroll-x only-desktop">
             <table style={{ minWidth: 560 }}>
               <thead><tr><th>Symbol</th><th>Closed (IST)</th><th>Volume</th><th>Result</th><th style={{ textAlign: 'right' }}>Net P/L</th></tr></thead>
               <tbody>
@@ -160,7 +162,7 @@ function OverviewBody({ account }: { account: Account }) {
               </tbody>
             </table>
           </div>
-        )}
+        </>)}
       </section>
     </>
   );

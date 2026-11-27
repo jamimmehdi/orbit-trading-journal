@@ -6,6 +6,7 @@ import { byDay, computeStats } from '../lib/stats';
 import { dayKey, fmtLong, fmtTime, money } from '../lib/format';
 import { PageHeader, SidePill } from '../components/ui';
 import { MonthCalendar, type CalCell } from '../components/MonthCalendar';
+import { TradeCard } from '../components/TradeCard';
 
 const RULES = [
   'Every trade had a stop loss before entry',
@@ -132,8 +133,9 @@ function JournalBody() {
 
           <section className="g" style={{ padding: '6px 0 8px', overflow: 'hidden' }}>
             <div className="row between" style={{ padding: '18px 22px 8px' }}><div className="disp h2">Trades this day</div><Link to="/trades" className="link">Open in trade log</Link></div>
-            {dayTrades.length === 0 ? <div className="empty">No trades on this day.</div> : (
-              <div className="scroll-x"><table style={{ minWidth: 480 }}><tbody>
+            {dayTrades.length === 0 ? <div className="empty">No trades on this day.</div> : (<>
+              <div className="only-phone">{dayTrades.map(t => <TradeCard key={`${t.accountId}:${t.id}`} t={t} />)}</div>
+              <div className="scroll-x only-desktop"><table style={{ minWidth: 480 }}><tbody>
                 {dayTrades.map(t => (
                   <tr key={`${t.accountId}:${t.id}`}>
                     <td className="num lbl" style={{ paddingLeft: 22 }}>{fmtTime(t.closeTime)}</td>
@@ -143,7 +145,7 @@ function JournalBody() {
                   </tr>
                 ))}
               </tbody></table></div>
-            )}
+            </>)}
           </section>
         </div>
       </div>
