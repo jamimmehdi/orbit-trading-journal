@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Logo } from './Logo';
 import { useStore } from '../data/store';
@@ -7,6 +8,12 @@ import { DashboardSkeleton, Loader } from './Loader';
 
 // these pages show one account at a time (the account chosen in the sidebar)
 const LOCKED = ['/trades', '/analytics', '/journal'];
+
+// phone layout: four pages live in the bottom tab bar, the rest under "More"
+const TAB_PATHS = ['/', '/trades', '/analytics', '/journal'];
+const MORE_PATHS = ['/accounts', '/settings'];
+const SHORT: Record<string, string> = { '/': 'Overview', '/trades': 'Trades', '/analytics': 'Analytics', '/journal': 'Journal' };
+const icon = (d: string, size = 19) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 const links = [
   { to: '/', label: 'Overview', d: 'M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z' },
@@ -23,8 +30,21 @@ export function Shell() {
   const lockedPage = pathname === '/' || LOCKED.some(p => pathname.startsWith(p));
   // until at least one account is added to Orbit, only Settings is usable
   const noAdded = !loading && accounts.length + archivedAccounts.length === 0;
+  const [more, setMore] = useState(false);
+  useEffect(() => { setMore(false); }, [pathname]);
+  const tabLinks = links.filter(l => TAB_PATHS.includes(l.to));
+  const moreLinks = links.filter(l => MORE_PATHS.includes(l.to));
+  const onMore = moreLinks.some(l => pathname.startsWith(l.to));
   return (
     <div className="app">
+      {/* ---- phone: slim top bar ---- */}
+      <header className="topbar">
+        <Link to="/" aria-label="Orbit home" style={{ display: 'flex' }}><Logo size={34} /></Link>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {accounts.length > 0 ? <AccountSelect compact /> : <span className="disp" style={{ fontWeight: 700, fontSize: 18 }}>Orbit</span>}
+        </div>
+      </header>
+
       <aside className="side">
         <div className="row" style={{ gap: 12, padding: '0 6px' }}>
           <Logo />
@@ -33,17 +53,16 @@ export function Shell() {
         {accounts.length > 0 && <AccountSelect />}
         <nav className="col" style={{ gap: 6 }}>
           {links.map(l => {
-            const icon = <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={l.d} /></svg>;
             if (noAdded && l.to !== '/settings') {
               return (
                 <span key={l.to} className="nav disabled" aria-disabled="true" title="Add an account in Settings first">
-                  {icon}{l.label}
+                  {icon(l.d)}{l.label}
                 </span>
               );
             }
             return (
               <NavLink key={l.to} to={l.to} end={l.to === '/'} className={({ isActive }) => `nav ${isActive ? 'active' : ''}`}>
-                {icon}{l.label}
+                {icon(l.d)}{l.label}
               </NavLink>
             );
           })}
@@ -77,6 +96,31 @@ export function Shell() {
             </div>
           ) : <Outlet />}
       </main>
+
+      {/* ---- phone: "More" sheet and bottom tab bar ---- */}
+      {more && (
+        <div className="sheet-back" onClick={() => setMore(false)}>
+          <div className="sheet" role="dialog" aria-label="More" onClick={e => e.stopPropagation()}>
+            {moreLinks.map(l => (
+              <NavLink key={l.to} to={l.to} className={({ isActive }) => `nav ${isActive ? 'active' : ''}`}>{icon(l.d, 21)}{l.label}</NavLink>
+            ))}
+            <div className="lbl row" style={{ gap: 10, padding: '10px 12px 4px', fontSize: 12 }}>
+              <span className="dot" />{mode === 'cloud' ? `Cloud journal - ${accounts.length} account${accounts.length === 1 ? '' : 's'}` : 'Demo mode - sample data'}
+            </div>
+            {mode === 'cloud' && <button className="btn" type="button" onClick={() => void signOut()}>Sign out</button>}
+          </div>
+        </div>
+      )}
+      <nav className="tabbar" aria-label="Main">
+        {tabLinks.map(l => noAdded ? (
+          <span key={l.to} className="tab-item disabled" aria-disabled="true">{icon(l.d, 22)}{SHORT[l.to]}</span>
+        ) : (
+          <NavLink key={l.to} to={l.to} end={l.to === '/'} className={({ isActive }) => `tab-item ${isActive ? 'active' : ''}`}>{icon(l.d, 22)}{SHORT[l.to]}</NavLink>
+        ))}
+        <button type="button" className={`tab-item ${onMore || more ? 'active' : ''}`} aria-expanded={more} onClick={() => setMore(m => !m)}>
+          {icon('M5 12h.01M12 12h.01M19 12h.01', 22)}More
+        </button>
+      </nav>
     </div>
   );
 }

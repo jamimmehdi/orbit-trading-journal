@@ -26,7 +26,7 @@ const stepColor: Record<StepState, string> = { done: '#4ade80', now: '#2dd4bf', 
 function Steps({ account }: { account: Account }) {
   const steps = phaseSteps(account);
   return (
-    <div className="row" aria-label="Phase progress" style={{ position: 'relative' }}>
+    <div className="row" aria-label="Phase progress" style={{ position: 'relative', flexWrap: 'wrap', rowGap: 10 }}>
       {steps.map((s, i) => {
         const last = i === steps.length - 1;
         return (
@@ -40,7 +40,7 @@ function Steps({ account }: { account: Account }) {
               }}>{s.state === 'done' ? '✓' : s.state === 'fail' ? '×' : i + 1}</span>
               <span style={{ font: '600 13px Inter,sans-serif', whiteSpace: 'nowrap', color: s.state === 'todo' ? '#9aa6b8' : '#eef2f8' }}>{s.label}</span>
             </div>
-            {!last && <span style={{ flex: 1, height: 2, minWidth: 22, margin: '0 12px', background: s.state === 'done' ? '#4ade80' : 'rgba(255,255,255,.14)' }} />}
+            {!last && <span style={{ flex: 1, height: 2, minWidth: 14, margin: '0 10px', background: s.state === 'done' ? '#4ade80' : 'rgba(255,255,255,.14)' }} />}
           </div>
         );
       })}

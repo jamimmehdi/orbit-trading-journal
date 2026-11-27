@@ -22,7 +22,7 @@ function Option({ a, current, onPick, indent }: { a: Account; current: boolean; 
  * The one account every view is locked to. A dropdown with search; linked accounts (Phase 1 -> Phase 2 -> Funded)
  * are shown together as a journey, everything else as single accounts.
  */
-export function AccountSelect({ defaultOpen = false, wide = false }: { defaultOpen?: boolean; wide?: boolean }) {
+export function AccountSelect({ defaultOpen = false, wide = false, compact = false }: { defaultOpen?: boolean; wide?: boolean; compact?: boolean }) {
   const { accounts, activeAccount, setActiveAccountId } = useStore();
   const [open, setOpen] = useState(defaultOpen);
   const [q, setQ] = useState('');
@@ -46,9 +46,9 @@ export function AccountSelect({ defaultOpen = false, wide = false }: { defaultOp
 
   return (
     <div ref={box} style={{ position: 'relative', width: '100%' }}>
-      <button type="button" className="sel-btn" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <button type="button" className={`sel-btn ${compact ? 'compact' : ''}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-          <span className="lbl" style={{ display: 'block', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.1em' }}>Viewing account</span>
+          <span className="lbl sel-eyebrow" style={{ display: 'block', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.1em' }}>Viewing account</span>
           <span style={{ display: 'block', fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {activeAccount ? activeAccount.nickname : 'Pick an account'}
           </span>
