@@ -33,8 +33,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
       : await supabase!.auth.signUp({ email, password });
     if (res.error) setMsg(res.error.message);
     else if (mode === 'up' && !res.data.session) setMsg('Check your email to confirm your account, then sign in.');
-    setBusy(false);
+    // on success keep the loader up: the app takes over and shows its own loading screen without a flash of the form
+    if (res.error || (mode === 'up' && !res.data.session)) setBusy(false);
   };
+
+  // while signing in, swap the form for the animated loader (email and password are kept, so an error brings the form back as it was)
+  if (busy) return <div className="center-screen"><Loader label={mode === 'in' ? 'Signing you in' : 'Creating your account'} /></div>;
 
   return (
     <div className="center-screen">

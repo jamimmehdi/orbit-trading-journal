@@ -29,6 +29,13 @@ jobs:
           # public values (the anon/publishable key is protected by row-level security)
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      # A second copy with no Supabase keys, so it runs on invented sample data. It is published at <your page>/demo/
+      # and is a safe thing to share: it contains none of your own data.
+      - name: Build the sample-data demo
+        run: npx vite build --outDir dist/demo
+        env:
+          VITE_SUPABASE_URL: ''
+          VITE_SUPABASE_ANON_KEY: ''
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

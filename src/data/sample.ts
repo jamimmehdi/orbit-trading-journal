@@ -5,7 +5,7 @@ export const sampleAccounts: Account[] = ([
   {
     id: '100001', login: '500001', nickname: 'Main challenge', challenge: 'Two Step Pro', phase: 1, phases: 2,
     status: 'active', balance: 5330.44, initialBalance: 5000, currency: 'USD',
-    profitTarget: 5500, dailyDrawdownLeft: 410, maxDrawdownLeft: 480, maxDrawdownBuffer: 500,
+    profitTarget: 5500, dailyDrawdownLeft: 210, dailyLossLimit: 250, maxDrawdownLeft: 480, maxDrawdownBuffer: 500,
     startedAt: '2026-11-18', archived: false, note: 'Sample account', lastSync: '2 min ago'
   },
   {
@@ -32,7 +32,7 @@ export const sampleAccounts: Account[] = ([
   {
     id: '900005', login: '400005', nickname: 'Example: detected, not added', challenge: 'One Step Pro', phase: 1, phases: 1,
     status: 'active', balance: 10000, initialBalance: 10000, currency: 'USD', archived: false, sample: true,
-    note: 'Sample card - found by the extension, not added to Orbit yet', lastSync: '1 hour ago'
+    note: 'Sample card - example account', lastSync: '1 hour ago'
   },
   {
     id: '900006', login: '400006', nickname: 'Example: Phase 1 of a linked journey', challenge: 'Two Step Pro', phase: 1, phases: 2,

@@ -17,8 +17,14 @@ export interface Account {
   currency: string;
   profitTarget?: number; // absolute equity target
   dailyDrawdownLeft?: number;
+  dailyLossLimit?: number; // absolute daily loss allowed (derived from ruleDailyPct)
   maxDrawdownLeft?: number;
   maxDrawdownBuffer?: number;
+  ruleTargetPct?: number;  // challenge rules you set per account, as % of the starting balance
+  ruleDailyPct?: number;
+  ruleMaxPct?: number;
+  tokenExpiresAt?: string; // when the Match-Trader API token stops working (ISO)
+  tokenStatus?: 'ok' | 'invalid';
   startedAt?: string;
   archived: boolean;
   enabled: boolean;      // added to Orbit in Settings. Everything is stored; only added accounts are shown.

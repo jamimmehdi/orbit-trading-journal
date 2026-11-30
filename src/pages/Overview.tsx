@@ -50,6 +50,9 @@ function OverviewBody({ account }: { account: Account }) {
   const targetPct = account.profitTarget !== undefined ? ((account.balance - account.initialBalance) / Math.max(1, account.profitTarget - account.initialBalance)) * 100 : null;
   const ddUsed = account.maxDrawdownBuffer && account.maxDrawdownLeft !== undefined ? Math.max(0, Math.min(100, 100 - (account.maxDrawdownLeft / account.maxDrawdownBuffer) * 100)) : null;
 
+  const dailyUsed = account.dailyLossLimit && account.dailyDrawdownLeft !== undefined
+    ? Math.max(0, Math.min(100, 100 - (account.dailyDrawdownLeft / account.dailyLossLimit) * 100)) : null;
+
   return (
     <>
       <PageHeader eyebrow={latest ? fmtLong(latest.closeTime) : 'No trades yet'} title="Overview">
@@ -76,7 +79,7 @@ function OverviewBody({ account }: { account: Account }) {
             <div className="col" style={{ gap: 10, marginTop: 24, padding: 20, borderRadius: 14, border: '1px dashed rgba(255,255,255,.18)', background: 'rgba(255,255,255,.02)' }}>
               <div className="disp" style={{ fontWeight: 600, fontSize: 16 }}>No trades have reached Orbit for this account yet</div>
               <div className="lbl" style={{ lineHeight: 1.6, fontSize: 13 }}>
-                Account details come from the extension, and so do trades. To load this account's history: open your platform and its <b style={{ color: 'var(--text)' }}>My accounts</b> page, then open the extension and click <b style={{ color: 'var(--text)' }}>Fetch full history (all accounts)</b>. When it says Done, reload this page.
+                Trades come from the Match-Trader API. Open <b style={{ color: 'var(--text)' }}>Settings</b> and press <b style={{ color: 'var(--text)' }}>Sync</b> on this account. If it still shows nothing, the account may have no closed trades yet.
               </div>
             </div>
           )}
@@ -96,8 +99,14 @@ function OverviewBody({ account }: { account: Account }) {
               <Ring label="Profit target" big={`${Math.min(100, Math.max(0, Math.round(targetPct)))}%`} pct={targetPct} sub={`${money(account.profitTarget, { decimals: 0 })} target`} from="#2dd4bf" to="#4ade80" />
             )}
             <Ring label="Win rate" big={`${Math.round(stats.winRate)}%`} pct={stats.winRate} sub={`${stats.wins} of ${stats.count} trades won`} from="#60a5fa" to="#a78bfa" />
+            {dailyUsed !== null && (
+              <Ring label="Daily loss used" big={`${Math.round(dailyUsed)}%`} pct={dailyUsed} sub={`${money(account.dailyDrawdownLeft ?? 0)} left today of ${money(account.dailyLossLimit ?? 0, { decimals: 0 })}`} from="#fbbf24" to="#fb7185" />
+            )}
             {ddUsed !== null && (
               <Ring label="Drawdown used" big={`${Math.round(ddUsed)}%`} pct={ddUsed} sub={`${money(account.maxDrawdownLeft ?? 0)} buffer left`} from="#fbbf24" to="#fb7185" />
+            )}
+            {(dailyUsed !== null || (ddUsed !== null && account.ruleMaxPct)) && (
+              <div className="lbl" style={{ fontSize: 12, lineHeight: 1.5 }}>Estimated from closed trades. Your firm may count open trades and reset at a different time, so check its dashboard for the official figure.</div>
             )}
           </div>
         </section>
@@ -146,7 +155,7 @@ function OverviewBody({ account }: { account: Account }) {
 
       <section className="g" style={{ padding: '6px 0 8px', overflow: 'hidden' }}>
         <div className="row between" style={{ padding: '18px 22px 8px' }}><div className="disp h2">Recent trades</div><Link to="/trades" className="link">View all</Link></div>
-        {trades.length === 0 ? <EmptyState title="No trades on this account yet" text="Trades appear here after the extension syncs them." /> : (<>
+        {trades.length === 0 ? <EmptyState title="No trades on this account yet" text="Trades appear here after you sync this account in Settings." /> : (<>
           <div className="only-phone">{trades.slice(0, 6).map(t => <TradeCard key={`${t.accountId}:${t.id}`} t={t} />)}</div>
           <div className="scroll-x only-desktop">
             <table style={{ minWidth: 560 }}>

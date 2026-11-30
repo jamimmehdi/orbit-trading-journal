@@ -12,6 +12,8 @@ export function rowToAccount(r: any): Account {
     profitTarget: nn(r.profit_target) ?? undefined, dailyDrawdownLeft: nn(r.daily_drawdown_left) ?? undefined,
     maxDrawdownLeft: nn(r.max_drawdown_left) ?? undefined, maxDrawdownBuffer: nn(r.max_drawdown_buffer) ?? undefined,
     startedAt: r.started_at ?? undefined, archived: !!r.archived, enabled: !!r.enabled, groupId: r.group_id ?? undefined, note: r.note ?? undefined,
+    ruleTargetPct: nn(r.rule_target_pct) ?? undefined, ruleDailyPct: nn(r.rule_daily_pct) ?? undefined, ruleMaxPct: nn(r.rule_max_pct) ?? undefined,
+    tokenExpiresAt: r.token_expires_at ?? undefined, tokenStatus: r.token_status === 'invalid' ? 'invalid' : 'ok',
     lastSync: r.last_sync ? new Date(r.last_sync).toLocaleString() : undefined
   };
 }

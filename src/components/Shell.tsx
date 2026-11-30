@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Logo } from './Logo';
 import { useStore } from '../data/store';
-import { AccountPicker } from './AccountPicker';
 import { AccountSelect } from './AccountSelect';
 import { DashboardSkeleton, Loader } from './Loader';
+import { SyncBar } from './SyncBar';
+import { GetStarted } from './GetStarted';
+import { REPO_URL } from '../lib/app';
 
 // these pages show one account at a time (the account chosen in the sidebar)
 const LOCKED = ['/trades', '/analytics', '/journal'];
@@ -25,7 +27,7 @@ const links = [
 ];
 
 export function Shell() {
-  const { mode, accounts, archivedAccounts, activeAccount, error, loading, signOut, needsOnboarding } = useStore();
+  const { mode, accounts, archivedAccounts, activeAccount, error, loading, signOut } = useStore();
   const { pathname } = useLocation();
   const lockedPage = pathname === '/' || LOCKED.some(p => pathname.startsWith(p));
   // until at least one account is added to Orbit, only Settings is usable
@@ -55,7 +57,7 @@ export function Shell() {
           {links.map(l => {
             if (noAdded && l.to !== '/settings') {
               return (
-                <span key={l.to} className="nav disabled" aria-disabled="true" title="Add an account in Settings first">
+                <span key={l.to} className="nav disabled" aria-disabled="true" title="Connect an account in Settings first">
                   {icon(l.d)}{l.label}
                 </span>
               );
@@ -76,16 +78,17 @@ export function Shell() {
         </div>
       </aside>
       <main className="main">
-        {mode === 'demo' && <div className="banner" role="note">Demo mode: everything you see is made-up sample data. Connect your own Supabase project to use your real trades.</div>}
+        {mode === 'demo' && (
+          <div className="banner row between" role="note" style={{ gap: 12, flexWrap: 'wrap' }}>
+            <span>Demo mode: everything you see is made-up sample data, saved in this browser only.</span>
+            <a className="btn sm pri" href={REPO_URL} target="_blank" rel="noreferrer">Set up your own free copy</a>
+          </div>
+        )}
         {error && <div className="err" role="alert">{error}</div>}
+        {!loading && <SyncBar />}
         {loading ? <><Loader /><DashboardSkeleton /></>
-          : needsOnboarding ? <AccountPicker firstRun />
           : noAdded && pathname !== '/settings' ? (
-            <div className="g p22 col" style={{ gap: 14, alignItems: 'flex-start' }}>
-              <div className="disp h2">No accounts added yet</div>
-              <div className="lbl" style={{ lineHeight: 1.55, fontSize: 13, maxWidth: 520 }}>Pick the accounts you want in Orbit first. Everything else unlocks once at least one account is added.</div>
-              <Link to="/settings" className="btn pri">Choose accounts</Link>
-            </div>
+            <GetStarted />
           ) : lockedPage && !activeAccount ? (
             <div className="g p22 col" style={{ gap: 16, alignItems: 'flex-start', minHeight: 320 }}>
               <div className="disp h2">Pick an account to continue</div>
