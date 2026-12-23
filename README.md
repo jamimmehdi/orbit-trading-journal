@@ -144,7 +144,7 @@ In **your fork** on GitHub:
    - **Used via MCP:** leave it unticked.
    - **Trading account:** choose the account. One token works for one account only, so repeat these steps for each account.
    - **Expiry:** pick the longest (1 year).
-3. On the next step choose **Read-only**. Orbit only needs `/account`, `/account-summary` and `/closed-positions`, and read-only cannot place or close trades.
+3. On the next step choose **Read-only**. Orbit only needs `/account`, `/account-summary` and `/closed-positions`, and read-only cannot place or close trades. To place real orders from the terminal, choose **Full**, or **Custom** with the positions and pending orders rights, and reconnect the account with that token.
 4. Click **Generate Token** and copy it right away. **It is shown only once.**
 5. In Orbit open **Settings**, **Connect an account**, paste the token, add a name, the challenge name and the phase if you want, and click **Connect and import trades**.
 6. Your history is imported. Pick the account in the menu to see it.
@@ -201,7 +201,8 @@ With no `.env` file it runs in **demo mode** on sample data. To use your own dat
 - The web page only ever contains your Project URL and the **publishable** key. Row-level security makes every row private to your login.
 - Turn off **Allow new users to sign up** after you create your login (step 9.3).
 - Revoke a token in Match-Trader's **API Access** page whenever you stop using it.
-- Orbit never asks for your broker password and never places trades.
+- Orbit never asks for your broker password.
+- The terminal can place real orders, only if you connect a token with trading rights, switch **Real orders** on and confirm each one. With such a token stored, anyone who can sign in to your Orbit account can trade that account, so use a strong password.
 
 ## Known limitations
 

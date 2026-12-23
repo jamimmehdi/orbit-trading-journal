@@ -58,7 +58,8 @@ function OverviewBody({ account }: { account: Account }) {
   return (
     <>
       <PageHeader eyebrow={latest ? fmtLong(latest.closeTime) : 'No trades yet'} title="Overview">
-        <Link to="/trades" className="btn pri">Open trade log</Link>
+        <Link to="/terminal" className="btn pri">Go to terminal</Link>
+        <Link to="/trades" className="btn">Open trade log</Link>
       </PageHeader>
 
       <DrawdownGuard account={account} trades={trades} />

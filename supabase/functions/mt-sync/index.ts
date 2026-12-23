@@ -63,9 +63,9 @@ class ApiError extends Error {
 // deno-lint-ignore no-explicit-any
 type Json = any;
 
-async function call(token: string, path: string, params: Record<string, string | number>, deadline: number): Promise<Json> {
+async function call(token: string, path: string, params: Record<string, string | number | string[]>, deadline: number): Promise<Json> {
   const url = new URL(API + path);
-  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+  for (const [k, v] of Object.entries(params)) for (const one of [v].flat()) url.searchParams.append(k, String(one));
   for (let attempt = 0; attempt < 5; attempt++) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
     if (res.status === 429) {
@@ -181,6 +181,80 @@ async function syncOne(admin: Json, userId: string, accountId: string, stored: s
   }
 }
 
+// read-only market data for the in-app terminal. Only these three GET paths can be reached from the browser.
+async function market(token: string, body: Json): Promise<Json> {
+  const soon = Date.now() + 5_000;   // don't sit on a rate limit; the terminal asks again shortly
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String).slice(0, 150) : []);
+  if (body.op === 'symbols') return await call(token, '/v1/symbols', {}, soon);
+  if (body.op === 'quotes') {
+    const symbols = list(body.symbols);
+    return symbols.length ? await call(token, '/v1/quotes', { symbol: symbols }, soon) : { quotes: [] };
+  }
+  if (body.op === 'candles') {
+    const p: Record<string, string | number> = { symbol: String(body.symbol ?? ''), interval: String(body.interval ?? ''), limit: Math.min(750, Math.max(1, Number(body.limit) || 500)) };
+    if (Number(body.from) > 0) p.from = Math.floor(Number(body.from));
+    if (Number(body.to) > 0) p.to = Math.floor(Number(body.to));
+    return await call(token, '/v1/candles', p, soon);
+  }
+  throw new ApiError(400, 'Unknown market request');
+}
+
+// ---- orders. Each one is a single request with no automatic retry: a repeated order costs real money.
+const REFUSALS: Record<string, string> = {
+  'trading/not-enough-margin': 'Not enough margin for this order',
+  'trading/session-closed': 'The market for this symbol is closed',
+  'trading/not-allowed-to-trade': 'This account is not allowed to trade right now',
+  'trading-validation-failed': 'The platform rejected the volume or price',
+  'trading-operation-failed': 'The platform could not carry out the order',
+  'position-not-found': 'That position is already closed',
+  'pending-order-not-found': 'That order is no longer pending (cancelled or already filled)',
+  'symbol-not-found': 'The platform does not know this symbol'
+};
+const must = (ok: boolean, text: string) => { if (!ok) throw new ApiError(400, text); };
+const positive = (v: unknown, name: string) => { const n = Number(v); must(Number.isFinite(n) && n > 0, `${name} is missing or invalid`); return n; };
+const level = (v: unknown, name: string) => (v === null ? null : positive(v, name));
+
+async function trade(token: string, body: Json): Promise<Json> {
+  const id = () => { const s = String(body.id ?? ''); must(/^[\w-]{1,80}$/.test(s), 'Missing order id'); return encodeURIComponent(s); };
+  const side = () => { must(body.side === 'BUY' || body.side === 'SELL', 'Side must be BUY or SELL'); return body.side as string; };
+  const stops = () => ({ ...(body.sl !== undefined ? { slPrice: level(body.sl, 'Stop loss') } : {}), ...(body.tp !== undefined ? { tpPrice: level(body.tp, 'Take profit') } : {}) });
+  const order = () => ({ symbol: String(body.symbol ?? ''), side: side(), volume: positive(body.volume, 'Volume'), ...stops() });
+  let method = 'POST', path = '', payload: Json, once = false;   // once: the platform de-duplicates by key
+  if (body.op === 'open') { path = '/v1/positions'; payload = order(); once = true; }
+  else if (body.op === 'close') { path = `/v1/positions/${id()}/close`; once = true; }
+  else if (body.op === 'modify') { method = 'PATCH'; path = `/v1/positions/${id()}`; payload = stops(); }
+  else if (body.op === 'pending') { must(body.type === 'LIMIT' || body.type === 'STOP', 'Type must be LIMIT or STOP'); path = '/v1/pending-orders'; payload = { ...order(), type: body.type, activationPrice: positive(body.price, 'Price') }; once = true; }
+  else if (body.op === 'modifyPending') { method = 'PATCH'; path = `/v1/pending-orders/${id()}`; payload = { ...stops(), ...(body.price !== undefined ? { activationPrice: positive(body.price, 'Price') } : {}) }; }
+  else if (body.op === 'cancel') { method = 'DELETE'; path = `/v1/pending-orders/${id()}`; }
+  else throw new ApiError(400, 'Unknown order request');
+
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: 'application/json' };
+  if (payload) headers['Content-Type'] = 'application/json';
+  if (once) { must(/^[0-9a-f-]{36}$/i.test(String(body.key ?? '')), 'Missing order key'); headers['Idempotency-Key'] = body.key; }
+
+  let res: Response;
+  try {
+    res = await fetch(API + path, { method, headers, body: payload ? JSON.stringify(payload) : undefined, signal: AbortSignal.timeout(20_000) });
+  } catch {
+    return { ok: false, unknown: true, error: 'No answer from the platform' };
+  }
+  if (res.ok) return { ok: true };
+  let kind = '', title = '';
+  try { const j = await res.json(); kind = String(j.type ?? '').replace('error://trader-api/', ''); title = j.title ?? ''; } catch { /* not json */ }
+  if (res.status === 401) return { ok: false, error: 'Token is invalid, expired or revoked' };
+  if (res.status === 403) return { ok: false, error: 'This token cannot trade. Create one with trading rights and connect it again' };
+  if (res.status === 429) return { ok: false, error: 'Too many requests, wait a minute' };
+  const unknown = res.status >= 500 || kind === 'idempotency-request-in-progress';
+  return { ok: false, unknown, error: REFUSALS[kind] ?? (title || `Match-Trader answered HTTP ${res.status}`) };
+}
+
+// what is open on the real account right now
+async function state(token: string): Promise<Json> {
+  const soon = Date.now() + 5_000;
+  const [p, o, s] = await Promise.all(['/v1/positions', '/v1/pending-orders', '/v1/account-summary'].map(path => call(token, path, {}, soon)));
+  return { positions: p.positions ?? [], pending: o.pendingOrders ?? [], summary: s };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
@@ -235,6 +309,13 @@ Deno.serve(async (req: Request) => {
         results.push(await syncOne(admin, user.id, t.account_id, t.token, deadline, body.quick === true));
       }
       return json({ results });
+    }
+
+    if (body.action === 'market' || body.action === 'state' || body.action === 'trade') {
+      const { data: t } = await admin.from('account_tokens').select('token').eq('user_id', user.id).eq('account_id', String(body.accountId ?? '')).maybeSingle();
+      if (!t) return json({ error: 'This account has no API token connected' }, 400);
+      const token = await unseal(t.token);
+      return json(body.action === 'trade' ? await trade(token, body) : body.action === 'state' ? await state(token) : await market(token, body));
     }
 
     return json({ error: 'Unknown action' }, 400);

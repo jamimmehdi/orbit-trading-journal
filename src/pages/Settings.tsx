@@ -40,7 +40,7 @@ function ConnectForm() {
       <div>
         <div className="disp h2">Connect an account</div>
         <div className="lbl" style={{ marginTop: 6, lineHeight: 1.55, fontSize: 13 }}>
-          In Match-Trader open <b>API Access</b>, create a token for this trading account with <b>read-only</b> rights, and paste it here. Orbit sends it to your own Supabase function, which stores it encrypted and reads your closed trades. The token never stays in this page or in GitHub.
+          In Match-Trader open <b>API Access</b>, create a token for this trading account with <b>read-only</b> rights (to place real orders from the terminal it also needs rights to open, modify and close positions and pending orders), and paste it here. Orbit sends it to your own Supabase function, which stores it encrypted and reads your closed trades. The token never stays in this page or in GitHub.
         </div>
       </div>
       {mode === 'demo' && <div className="banner" role="note">Demo mode: add your Supabase keys to connect a real account.</div>}
