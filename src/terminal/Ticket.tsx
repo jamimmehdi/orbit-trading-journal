@@ -147,7 +147,7 @@ export function Ticket({ symbol, free, equity, realRoom, favorite, prefill, onFa
           <>
             <Stepper label={`${label} distance in pips`} value={v.pips} sub="pips" onType={pips => set({ ...v, pips })}
               onDown={() => set({ ...v, pips: String(Math.max(1, (Number(v.pips) || 0) - 1)) })} onUp={() => set({ ...v, pips: String((Number(v.pips) || 0) + 1) })} />
-            {Number.isFinite(base) && <small className="tm-hint">Buy at {(base + dir * d).toFixed(i.digits)} · Sell at {(base - dir * d).toFixed(i.digits)} · {money(dir * Math.abs(profitUsd(symbol, 'BUY', lots, base, base + d) || 0), { sign: dir > 0 })}</small>}
+            {Number.isFinite(base) && <small className="tm-hint">Buy at {(base + dir * d).toFixed(i.digits)} · Sell at {(base - dir * d).toFixed(i.digits)} · <b className={dir > 0 ? 'pos' : 'neg'}>{money(dir * Math.abs(profitUsd(symbol, 'BUY', lots, base, base + d) || 0), { sign: true })}</b></small>}
           </>
         )}
       </div>

@@ -21,6 +21,7 @@ import { Confirm, type Result } from '../terminal/Confirm';
 import '../terminal/terminal.css';
 
 const px = (symbol: string, v: number) => v.toFixed(instrument(symbol).digits);
+const tone = (amount: number) => (amount < 0 ? '#e5486a' : '#0f9d8a');
 const load = (key: string): Book => { try { const raw = localStorage.getItem(key); if (raw) return { ...emptyBook(), ...JSON.parse(raw) }; } catch { /* ignore */ } return emptyBook(); };
 
 // near-black chart, matching terminal.css
@@ -80,7 +81,9 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
   // paper trades made at made-up prices are kept apart from ones made at real prices
   const key = `orbit.paper.${prices.live ? 'live.' : ''}${accountId}`;
   const [book, setBook] = useState<Book>(() => load(key));
-  const [symbol, setSymbol] = useState(prices.defaultSymbol);
+  // the charted symbol is remembered per account, so a refresh comes back to it
+  const symbolKey = `orbit.term.symbol.${accountId}`;
+  const [symbol, setSymbol] = useState(() => { let s: string | null = null; try { s = localStorage.getItem(symbolKey); } catch { /* ignore */ } return s && known(s) ? s : prices.defaultSymbol; });
   const [tab, setTab] = useState<'positions' | 'pending' | 'history'>('positions');
   const [panel, setPanel] = useState<'chart' | 'list' | 'order'>('chart');
   const [prefill, setPrefill] = useState<Prefill | null>(null);
@@ -94,6 +97,7 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
   const host = useRef<HTMLDivElement>(null);
   const widget = useRef<Widget | null>(null);
   const dragging = useRef(false);
+  const marks = useRef(new Map<string, ReturnType<Widget['chart']['addPriceLine']>>());   // our dashed lines and amount tags
   // real orders start off, and stay as chosen through a refresh of this browser tab only
   const realKey = `orbit.term.real.${accountId}`;
   const [realOn, setRealOn] = useState(false);
@@ -186,6 +190,7 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
   act.current = actions;
 
   useEffect(() => onTick(() => { setBook(b => step(b, quote)); setBeat(n => n + 1); }), []);
+  useEffect(() => { try { localStorage.setItem(symbolKey, symbol); } catch { /* ignore */ } }, [symbolKey, symbol]);
   useEffect(() => { try { localStorage.setItem(key, JSON.stringify(book)); } catch { /* ignore */ } }, [key, book]);
 
   // right-click on the chart only fills in the ticket; the order is still confirmed with Buy or Sell
@@ -196,18 +201,19 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
   };
 
   useEffect(() => {
+    const first = symbol;
     const w = createWidget(host.current!, {
-      feed: prices.feed, symbol: prices.defaultSymbol, exchange: prices.exchange, interval: '5m', ...(prices.intervals ? { intervals: prices.intervals } : {}), theme: CHART_THEME, timezone: TZ, persist: 'orbit-terminal', mobile: 'auto',
+      feed: prices.feed, symbol: first, exchange: prices.exchange, interval: '5m', ...(prices.intervals ? { intervals: prices.intervals } : {}), theme: CHART_THEME, timezone: TZ, persist: 'orbit-terminal', mobile: 'auto',
       navigation: { mousePan: 'both' },   // drag the chart up and down as well as sideways
       onOrder: o => onChartOrder.current(o)
     });
     widget.current = w;
     // a layout saved earlier may still say horizontal only
     void w.ready.then(() => { if (!w.isDestroyed) w.chart.setNavigationOptions({ mousePan: 'both' }); });
-    // the saved layout may name a symbol this source does not have
-    void w.ready.then(() => { if (w.isDestroyed) return; if (!known(w.symbol())) w.setSymbol(prices.defaultSymbol, prices.exchange); setSymbol(w.symbol()); });
-    setSymbol(known(w.symbol()) ? w.symbol() : prices.defaultSymbol);
-    const offSymbol = w.on('symbol', s => setSymbol(s.symbol));
+    // restoring the saved chart layout can bring back another symbol; the remembered one wins
+    let restored = false;
+    void w.ready.then(() => { if (w.isDestroyed) return; restored = true; if (w.symbol() !== first) w.setSymbol(first, prices.exchange); setSymbol(first); });
+    const offSymbol = w.on('symbol', s => { if (restored) setSymbol(s.symbol); });
     const t = w.chart;
     const offs = [
       t.on('trading:order_modify', (e: unknown) => {
@@ -255,7 +261,7 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
       if (guide) { t.removePrimitive(guide); guide = null; }
       setBeat(n => n + 1);
     }));
-    return () => { offSymbol(); offs.forEach(f => f()); w.destroy(); widget.current = null; };
+    return () => { offSymbol(); offs.forEach(f => f()); w.destroy(); widget.current = null; marks.current.clear(); };
   }, []);
 
   // draw positions, stops, targets and pending orders of the charted symbol
@@ -264,7 +270,7 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
     const trading = widget.current?.chart.trading;
     if (!trading || dragging.current) return;   // redrawing would snap a held line back to its old price
     const open = view.positions.filter(p => p.symbol === symbol);
-    trading.setPositions(open.map(p => { const pl = openProfit(p, quote(symbol)); return { id: p.id, side: p.side === 'BUY' ? 'long' as const : 'short' as const, entryPrice: p.entry, size: p.lots, pnlText: money(pl, { sign: true }) }; }));
+    trading.setPositions(open.map(p => ({ id: p.id, side: p.side === 'BUY' ? 'long' as const : 'short' as const, entryPrice: p.entry, size: p.lots, color: tone(openProfit(p, quote(symbol))) })));
     trading.setOrders([
       ...open.flatMap(p => (['sl', 'tp'] as const).filter(r => p[r] !== null).map(r => ({
         id: `${p.id}:${r}`, type: r === 'sl' ? 'stop' as const : 'limit' as const, side: p.side === 'BUY' ? 'sell' as const : 'buy' as const,
@@ -278,7 +284,37 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
         }))
       ])
     ]);
+    drawAmounts(open);
   });
+
+  // Every stop and target keeps a dashed line across the chart, and each bar carries its amount in green or red.
+  function drawAmounts(open: Book['positions']) {
+    const chart = widget.current!.chart;
+    const plot = Math.max(200, (host.current?.clientWidth ?? 800) - 90);
+    const wanted = new Map<string, Parameters<typeof chart.addPriceLine>[0]>();
+    // the amount tag sits just left of the chart's own bar, which starts 30% in from the right
+    const tag = (id: string, price: number, amount: number) => {
+      const badge = money(amount, { sign: true });
+      wanted.set(`amt:${id}`, { id: `amt:${id}`, price, color: tone(amount), lineWidth: 1, badge, extentFromRight: Math.min(0.95, 0.3 + (badge.length * 7 + 20) / plot) });
+    };
+    const levelsOf = (o: { id: string; side: Side; lots: number; sl: number | null; tp: number | null }, entry: number) => {
+      for (const r of ['sl', 'tp'] as const) {
+        const at = o[r];
+        if (at === null) continue;
+        const amount = profitUsd(symbol, o.side, o.lots, entry, at) || 0;
+        wanted.set(`dash:${o.id}:${r}`, { id: `dash:${o.id}:${r}`, price: at, color: tone(amount), lineWidth: 1, dashed: true });
+        tag(`${o.id}:${r}`, at, amount);
+      }
+    };
+    for (const p of open) { tag(p.id, p.entry, openProfit(p, quote(symbol))); levelsOf(p, p.entry); }
+    for (const o of [...view.pending.filter(o => o.symbol === symbol), ...(draft ? [{ ...draft, id: 'draft' }] : [])]) levelsOf(o, o.price);
+    for (const [id, line] of marks.current) if (!wanted.has(id)) { chart.removePrimitive(line); marks.current.delete(id); }
+    for (const [id, options] of wanted) {
+      const line = marks.current.get(id);
+      if (line) { line.setPrice(options.price); line.setOptions(options); }
+      else marks.current.set(id, chart.addPriceLine(options));
+    }
+  }
 
   const pick = (s: string) => { widget.current?.setSymbol(s, prices.exchange); setSymbol(s); setPrefill(null); setPanel('chart'); };
 
