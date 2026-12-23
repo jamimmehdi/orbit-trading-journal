@@ -6,7 +6,7 @@ export type TradeBody = Record<string, unknown> & { op: 'open' | 'close' | 'modi
 /** An order waiting for the user to confirm it. Nothing is sent before that. */
 export interface Intent { title: string; lines: [string, string][]; warn?: string; button: string; body: TradeBody }
 
-const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+const n = (v: unknown) => (Number(v) > 0 ? Number(v) : null);   // the platform sends 0 for "no stop" and "no target"
 
 export function toState(raw: any): RealState {
   const positions: Position[] = (raw.positions ?? []).map((p: any) => ({

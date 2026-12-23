@@ -94,7 +94,8 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
   const host = useRef<HTMLDivElement>(null);
   const widget = useRef<Widget | null>(null);
   const dragging = useRef(false);
-  // real orders are off every time the terminal is opened
+  // real orders start off, and stay as chosen through a refresh of this browser tab only
+  const realKey = `orbit.term.real.${accountId}`;
   const [realOn, setRealOn] = useState(false);
   const [real, setReal] = useState<RealState | null>(null);
   const [realProblem, setRealProblem] = useState<string | null>(null);
@@ -115,8 +116,14 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
   }, [realOn]);
   const switchReal = async () => {
     setAsking(false);
-    if (await refresh()) setRealOn(true);
+    if (await refresh()) { setRealOn(true); try { sessionStorage.setItem(realKey, '1'); } catch { /* ignore */ } }
   };
+  const switchPaper = () => { setRealOn(false); setIntent(null); try { sessionStorage.removeItem(realKey); } catch { /* ignore */ } };
+  useEffect(() => {
+    let kept = false;
+    try { kept = sessionStorage.getItem(realKey) === '1'; } catch { /* ignore */ }
+    if (kept && prices.live) void switchReal();
+  }, []);
 
   // every change to the real account is described here and only sent from the confirmation box
   const ask = (i: Intent) => setIntent(i);
@@ -289,7 +296,7 @@ function Desk({ accountId, name, balance, realRoom, note }: DeskProps & { note: 
         <Link to="/" className="term-back">← Overview</Link>
         <b className="term-name">{name}</b>
         <span className="term-sim">{note ?? (realOn ? 'REAL ORDERS · your broker account' : 'Live prices · paper orders, nothing is sent to your broker')}</span>
-        {prices.live && <button type="button" role="switch" aria-checked={realOn} className="tm-toggle tm-real" onClick={() => (realOn ? setRealOn(false) : setAsking(true))}><i aria-hidden="true" />Real orders</button>}
+        {prices.live && <button type="button" role="switch" aria-checked={realOn} className="tm-toggle tm-real" onClick={() => (realOn ? switchPaper() : setAsking(true))}><i aria-hidden="true" />Real orders</button>}
         {realProblem && <span className="tm-problem" role="alert">{realProblem} <button type="button" aria-label="Dismiss" onClick={() => setRealProblem(null)}>✕</button></span>}
         <span className="term-stat">{realOn ? 'Balance' : 'Paper balance'} <b>{money(cash)}</b></span>
         <span className="term-stat">Equity <b>{money(equity)}</b></span>

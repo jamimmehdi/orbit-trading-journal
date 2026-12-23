@@ -24,7 +24,9 @@ export function toInstrument(s: any): Instrument | null {
   return {
     symbol, name: String(s.description || s.alias || symbol), group,
     base: String(s.baseCurrency || symbol), quote: String(s.quoteCurrency || 'USD'), digits, pip,
-    contract: Number(s.contractSize) || 1, leverage: Number(s.leverage) || 1,
+    // one lot moves by contractSize x multiplier per point: index CFDs report a contract of 1 and put the size in the multiplier
+    contract: (Number(s.contractSize) || 1) * (Number(s.multiplier) || 1) / (Number(s.divider) || 1),
+    leverage: Number(s.leverage) > 1 ? Number(s.leverage) : 0,   // 0: the platform does not say, so margin is not estimated
     commission: 0, start: NaN, step: 0, spread: 0,
     volMin: Number(s.volumeMin) || 0.01, volMax: Number(s.volumeMax) || 100, volStep: Number(s.volumeStep) || 0.01
   };

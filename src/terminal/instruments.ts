@@ -92,7 +92,8 @@ export function notionalUsd(symbol: string, lots: number, price: number): number
   const i = instrument(symbol);
   return price * i.contract * lots * usdPer(i.quote);
 }
-export const marginUsd = (symbol: string, lots: number, price: number) => notionalUsd(symbol, lots, price) / instrument(symbol).leverage;
+/** Estimated margin; 0 when the symbol's leverage is unknown (the platform then decides). */
+export const marginUsd = (symbol: string, lots: number, price: number) => { const { leverage } = instrument(symbol); return leverage ? notionalUsd(symbol, lots, price) / leverage : 0; };
 
 export function clampLots(v: number, symbol?: string): number {
   const { volMin, volMax, volStep } = symbol ? instrument(symbol) : { volMin: 0.01, volMax: 100, volStep: 0.01 };

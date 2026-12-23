@@ -110,7 +110,7 @@ export function Ticket({ symbol, free, equity, realRoom, favorite, prefill, onFa
   };
 
   const details = info && (
-    <dl className="tm-facts"><dt>Contract size</dt><dd>{i.contract.toLocaleString('en-US')}</dd><dt>{source().live ? 'Leverage' : 'Leverage (simulated)'}</dt><dd>1:{i.leverage}</dd><dt>1 pip</dt><dd>{i.pip}</dd><dt>Pip value per lot</dt><dd>{usd(i.pip * i.contract * usdPer(i.quote))}</dd></dl>
+    <dl className="tm-facts"><dt>Contract size</dt><dd>{i.contract.toLocaleString('en-US')}</dd><dt>{source().live ? 'Leverage' : 'Leverage (simulated)'}</dt><dd>{i.leverage ? `1:${i.leverage}` : 'set by platform'}</dd><dt>1 pip</dt><dd>{i.pip}</dd><dt>Pip value per lot</dt><dd>{usd(i.pip * i.contract * usdPer(i.quote))}</dd></dl>
   );
   const star = <button type="button" className="tm-icon" aria-pressed={favorite} aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={onFav}>{favorite ? '★' : '☆'}</button>;
   const infoButton = <button type="button" className="tm-icon" aria-expanded={info} aria-label="Symbol details" onClick={() => setInfo(!info)}>ⓘ</button>;
@@ -169,12 +169,12 @@ export function Ticket({ symbol, free, equity, realRoom, favorite, prefill, onFa
             onDown={() => setRiskPct(v => Math.max(0.25, v - 0.25))} onUp={() => setRiskPct(v => Math.min(100, v + 0.25))} />
         ) : volume}
         <div className="tm-slider">
-          <input type="range" min={0} max={risk ? 10 : 100} step={risk ? 0.25 : 1} aria-label={risk ? 'Percent of equity at risk' : 'Percent of free funds used as margin'}
+          <input type="range" disabled={!risk && !i.leverage} min={0} max={risk ? 10 : 100} step={risk ? 0.25 : 1} aria-label={risk ? 'Percent of equity at risk' : 'Percent of free funds used as margin'}
             value={risk ? Math.min(10, riskPct) : Math.round(usedPct)}
             onChange={e => { const v = Number(e.target.value); if (risk) setRiskPct(v); else setLots(String(clampLots(marginPerLot > 0 ? Math.floor((free * v) / 100 / marginPerLot / i.volStep) * i.volStep : i.volMin, symbol))); }} />
           <span>{risk ? `${riskPct}%` : `${Math.round(usedPct)}%`}</span>
         </div>
-        <small className="tm-hint">{risk ? 'Volume is sized so the stop loss costs this share of equity.' : 'Share of free funds used as margin.'}</small>
+        <small className="tm-hint">{risk ? 'Volume is sized so the stop loss costs this share of equity.' : i.leverage ? 'Share of free funds used as margin.' : 'The platform does not give this symbol’s leverage, so margin cannot be estimated.'}</small>
       </div>
       {pending && (
         <div className="tm-block">
@@ -187,7 +187,7 @@ export function Ticket({ symbol, free, equity, realRoom, favorite, prefill, onFa
       {distance('Stop Loss', sl, v => { setSl(v); if (!v.on) setRisk(false); }, -1)}
       {distance('Take Profit', tp, setTp, 1)}
       <dl className="tm-facts">
-        <dt>Required margin:</dt><dd>{usd(margin)}</dd>
+        <dt>Required margin:</dt><dd>{i.leverage ? usd(margin) : 'set by platform'}</dd>
         <dt>Free funds:</dt><dd>{usd(free)}</dd>
         <dt>Spread:</dt><dd>{usd(Math.abs(profitUsd(symbol, 'BUY', lots, q.bid, q.ask) || 0))}</dd>
         <dt>Commission:</dt><dd>{source().live ? 'not included' : usd(i.commission * lots)}</dd>
