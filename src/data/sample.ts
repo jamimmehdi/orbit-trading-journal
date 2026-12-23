@@ -3,19 +3,19 @@ import type { Account, Trade } from '../types';
 // Demo data only: every account and trade here is invented. It is what you see when no Supabase keys are set.
 export const sampleAccounts: Account[] = ([
   {
-    id: '100001', login: '500001', nickname: 'Main challenge', challenge: 'Two Step Pro', phase: 1, phases: 2,
+    id: '100001', login: '500001', nickname: 'Main challenge', challenge: 'Two Step', phase: 1, phases: 2,
     status: 'active', balance: 5330.44, initialBalance: 5000, currency: 'USD',
-    profitTarget: 5500, dailyDrawdownLeft: 210, dailyLossLimit: 250, maxDrawdownLeft: 480, maxDrawdownBuffer: 500,
+    ruleTargetPct: 10, ruleDailyPct: 5, ruleMaxPct: 10, profitTarget: 5500, dailyDrawdownLeft: 210, dailyLossLimit: 250, maxDrawdownLeft: 480, maxDrawdownBuffer: 500,
     startedAt: '2026-11-18', archived: false, note: 'Sample account', lastSync: '2 min ago'
   },
   {
-    id: '100002', login: '500002', nickname: 'Pay-Later starter', challenge: 'One Step Pay-Later', phase: 1, phases: 1,
+    id: '100002', login: '500002', nickname: 'Starter account', challenge: 'One Step', phase: 1, phases: 1,
     status: 'active', balance: 5000, initialBalance: 5000, currency: 'USD', profitTarget: 5150,
     maxDrawdownLeft: 250, maxDrawdownBuffer: 250, startedAt: '2026-11-02', archived: false,
     note: 'No daily drawdown rule on this challenge', lastSync: '2 min ago'
   },
   {
-    id: '900002', login: '400002', nickname: 'Example: passed phase', challenge: 'Two Step Pro', phase: 2, phases: 2,
+    id: '900002', login: '400002', nickname: 'Example: passed phase', challenge: 'Two Step', phase: 2, phases: 2,
     status: 'passed', balance: 5262, initialBalance: 5000, currency: 'USD', profitTarget: 5250,
     maxDrawdownLeft: 390, maxDrawdownBuffer: 500, archived: false, sample: true, groupId: 'demo-journey-1', note: 'Sample card - shows a passed account', lastSync: '3 days ago'
   },
@@ -25,7 +25,7 @@ export const sampleAccounts: Account[] = ([
     maxDrawdownLeft: 0, maxDrawdownBuffer: 250, archived: false, sample: true, note: 'Sample card - failed accounts stay reviewable', lastSync: '9 days ago'
   },
   {
-    id: '900004', login: '400004', nickname: 'Example: funded account', challenge: 'Two Step Pro', phase: 3, phases: 2,
+    id: '900004', login: '400004', nickname: 'Example: funded account', challenge: 'Two Step', phase: 3, phases: 2,
     status: 'funded', balance: 5180, initialBalance: 5000, currency: 'USD', maxDrawdownLeft: 480, maxDrawdownBuffer: 500,
     archived: false, sample: true, groupId: 'demo-journey-1', note: 'Sample card - profit split 90%', lastSync: '3 days ago'
   },
@@ -35,7 +35,7 @@ export const sampleAccounts: Account[] = ([
     note: 'Sample card - example account', lastSync: '1 hour ago'
   },
   {
-    id: '900006', login: '400006', nickname: 'Example: Phase 1 of a linked journey', challenge: 'Two Step Pro', phase: 1, phases: 2,
+    id: '900006', login: '400006', nickname: 'Example: Phase 1 of a linked journey', challenge: 'Two Step', phase: 1, phases: 2,
     status: 'passed', balance: 5510, initialBalance: 5000, currency: 'USD', archived: false, sample: true, groupId: 'demo-journey-1',
     note: 'Sample card - linked to the Phase 2 example above', lastSync: '12 days ago'
   }

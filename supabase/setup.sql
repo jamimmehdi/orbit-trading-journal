@@ -40,6 +40,19 @@ alter table public.accounts add column if not exists rule_max_pct numeric;      
 alter table public.accounts add column if not exists token_expires_at timestamptz; -- when the API token stops working
 alter table public.accounts add column if not exists token_status text not null default 'ok'; -- 'ok' or 'invalid'
 
+-- drawdown guard
+alter table public.accounts add column if not exists rule_max_type text;        -- 'static' | 'trailing_lock' | 'trailing'
+alter table public.accounts add column if not exists rule_daily_basis text;     -- 'day' (day-start value) | 'initial'
+alter table public.accounts add column if not exists rule_reset_time text;      -- daily reset, HH:MM
+alter table public.accounts add column if not exists rule_reset_tz text;        -- time zone of the reset, e.g. America/New_York
+alter table public.accounts add column if not exists rule_caution_pct numeric;  -- zone thresholds: % of the limit left
+alter table public.accounts add column if not exists rule_danger_pct numeric;
+alter table public.accounts add column if not exists rule_float_pct numeric;    -- max open loss, % of the starting balance
+alter table public.accounts add column if not exists day_start_value numeric;   -- copied from the firm dashboard, valid for one day
+alter table public.accounts add column if not exists day_start_at timestamptz;
+alter table public.accounts add column if not exists equity numeric;            -- at the last sync
+alter table public.accounts add column if not exists peak_equity numeric;       -- highest equity seen, for trailing limits
+
 -- ---------------------------------------------------------------------------
 -- Trades
 -- ---------------------------------------------------------------------------

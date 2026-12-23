@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Logo } from './Logo';
 import { useStore } from '../data/store';
@@ -7,6 +7,8 @@ import { DashboardSkeleton, Loader } from './Loader';
 import { SyncBar } from './SyncBar';
 import { GetStarted } from './GetStarted';
 import { REPO_URL } from '../lib/app';
+import { useTheme } from '../lib/theme';
+import { ThemeSwitch } from './ThemeSwitch';
 
 // these pages show one account at a time (the account chosen in the sidebar)
 const LOCKED = ['/trades', '/analytics', '/journal'];
@@ -15,6 +17,8 @@ const LOCKED = ['/trades', '/analytics', '/journal'];
 const TAB_PATHS = ['/', '/trades', '/analytics', '/journal'];
 const MORE_PATHS = ['/accounts', '/settings'];
 const SHORT: Record<string, string> = { '/': 'Overview', '/trades': 'Trades', '/analytics': 'Analytics', '/journal': 'Journal' };
+// the Terminal theme groups the sidebar
+const GROUPS = [{ title: 'Journal', paths: ['/', '/trades', '/analytics', '/journal'] }, { title: 'Account', paths: ['/accounts', '/settings'] }];
 const icon = (d: string, size = 19) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
 const links = [
@@ -34,6 +38,10 @@ export function Shell() {
   const noAdded = !loading && accounts.length + archivedAccounts.length === 0;
   const [more, setMore] = useState(false);
   useEffect(() => { setMore(false); }, [pathname]);
+  const theme = useTheme();
+  const groups = theme === 'terminal'
+    ? GROUPS.map(g => ({ title: g.title, items: links.filter(l => g.paths.includes(l.to)) }))
+    : [{ title: '', items: links }];
   const tabLinks = links.filter(l => TAB_PATHS.includes(l.to));
   const moreLinks = links.filter(l => MORE_PATHS.includes(l.to));
   const onMore = moreLinks.some(l => pathname.startsWith(l.to));
@@ -43,18 +51,21 @@ export function Shell() {
       <header className="topbar">
         <Link to="/" aria-label="Orbit home" style={{ display: 'flex' }}><Logo size={34} /></Link>
         <div style={{ flex: 1, minWidth: 0 }}>
-          {accounts.length > 0 ? <AccountSelect compact /> : <span className="disp" style={{ fontWeight: 700, fontSize: 18 }}>Orbit</span>}
+          {accounts.length > 0 ? <AccountSelect compact /> : <span className="brand" style={{ fontWeight: 700, fontSize: 18 }}>Orbit</span>}
         </div>
       </header>
 
       <aside className="side">
         <div className="row" style={{ gap: 12, padding: '0 6px' }}>
           <Logo />
-          <div className="disp" style={{ fontWeight: 700, fontSize: 21 }}>Orbit</div>
+          <div className="brand" style={{ fontWeight: 700, fontSize: 21 }}>Orbit</div>
         </div>
         {accounts.length > 0 && <AccountSelect />}
         <nav className="col" style={{ gap: 6 }}>
-          {links.map(l => {
+          {groups.map(g => (
+            <Fragment key={g.title}>
+              {g.title && <span className="nav-group">{g.title}</span>}
+              {g.items.map(l => {
             if (noAdded && l.to !== '/settings') {
               return (
                 <span key={l.to} className="nav disabled" aria-disabled="true" title="Connect an account in Settings first">
@@ -68,7 +79,10 @@ export function Shell() {
               </NavLink>
             );
           })}
+            </Fragment>
+          ))}
         </nav>
+        <ThemeSwitch />
         <div className="g col" style={{ marginTop: 'auto', padding: 16, borderRadius: 16, gap: 10 }}>
           <div className="lbl">{mode === 'cloud' ? 'Cloud journal' : 'Demo mode'}</div>
           <div className="row" style={{ gap: 10, fontSize: 13 }}><span className="dot" />{mode === 'cloud' ? `${accounts.length} account${accounts.length === 1 ? '' : 's'} synced` : 'Sample data'}</div>
@@ -110,6 +124,7 @@ export function Shell() {
             <div className="lbl row" style={{ gap: 10, padding: '10px 12px 4px', fontSize: 12 }}>
               <span className="dot" />{mode === 'cloud' ? `Cloud journal - ${accounts.length} account${accounts.length === 1 ? '' : 's'}` : 'Demo mode - sample data'}
             </div>
+            <ThemeSwitch />
             {mode === 'cloud' && <button className="btn" type="button" onClick={() => void signOut()}>Sign out</button>}
           </div>
         </div>

@@ -5,6 +5,7 @@ import { acctNo, money } from '../lib/format';
 import { needsReconnect, tokenHealth } from '../lib/tokenHealth';
 import { REPO_URL } from '../lib/app';
 import { PageHeader, StatusBadge } from '../components/ui';
+import { draftFrom, rulesFrom, RulesFields } from '../components/RulesFields';
 
 const STATUSES: AccountStatus[] = ['active', 'passed', 'failed', 'funded'];
 
@@ -18,6 +19,7 @@ function ConnectForm() {
   const [initial, setInitial] = useState('');
   const [linkTo, setLinkTo] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [rules, setRules] = useState(() => draftFrom());
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -25,10 +27,12 @@ function ConnectForm() {
     const msg = await connectAccount({
       token: token.trim(), nickname: nickname.trim(), challenge: challenge.trim(),
       phase: Math.max(1, Number(phase) || 1), phases: Math.max(1, Number(phases) || 1),
-      initialBalance: initial.trim() === '' ? null : Number(initial), linkTo: linkTo || null
+      initialBalance: initial.trim() === '' ? null : Number(initial), linkTo: linkTo || null,
+      // only save rules that were actually filled in, so reconnecting an account never wipes its rules
+      rules: rules.daily.trim() || rules.max.trim() ? rulesFrom(rules) : null
     });
     if (msg) { setErr(msg); return; }
-    setToken(''); setNickname(''); setChallenge(''); setPhase('1'); setPhases('1'); setInitial(''); setLinkTo('');
+    setToken(''); setNickname(''); setChallenge(''); setPhase('1'); setPhases('1'); setInitial(''); setLinkTo(''); setRules(draftFrom());
   };
 
   return (
@@ -44,7 +48,7 @@ function ConnectForm() {
         <input id="tok" type="password" autoComplete="off" spellCheck={false} value={token} onChange={e => setToken(e.target.value)} placeholder="Paste the token from API Access" required /></div>
       <div className="wrap" style={{ gap: 14 }}>
         <div className="fld" style={{ flex: '1 1 220px' }}><label className="lbl" htmlFor="nm">Name (optional)</label><input id="nm" value={nickname} onChange={e => setNickname(e.target.value)} placeholder="Account 12345" /></div>
-        <div className="fld" style={{ flex: '1 1 220px' }}><label className="lbl" htmlFor="ch">Challenge (optional)</label><input id="ch" value={challenge} onChange={e => setChallenge(e.target.value)} placeholder="Two Step Pro" /></div>
+        <div className="fld" style={{ flex: '1 1 220px' }}><label className="lbl" htmlFor="ch">Challenge (optional)</label><input id="ch" value={challenge} onChange={e => setChallenge(e.target.value)} placeholder="Two Step" /></div>
       </div>
       <div className="wrap" style={{ gap: 14 }}>
         <div className="fld" style={{ flex: '1 1 110px' }}><label className="lbl" htmlFor="ph">Phase</label><input id="ph" inputMode="numeric" value={phase} onChange={e => setPhase(e.target.value)} /></div>
@@ -56,14 +60,15 @@ function ConnectForm() {
             {allAccounts.map(a => <option key={a.id} value={a.id}>{a.nickname} ({acctNo(a)})</option>)}
           </select></div>
       </div>
+      <div className="col" style={{ gap: 10 }}>
+        <div className="disp h2">Drawdown rules</div>
+        <RulesFields value={rules} onChange={setRules} />
+      </div>
       {err && <div className="err" role="alert">{err}</div>}
       <div><button type="submit" className="btn pri" disabled={syncing || !token.trim() || mode === 'demo'}>{syncing ? 'Connecting and reading trades...' : 'Connect and import trades'}</button></div>
     </form>
   );
 }
-
-const pctValue = (v?: number) => (v ? String(v) : '');
-const parsePct = (s: string): number | null => { const n = Number(s.trim().replace('%', '')); return s.trim() === '' || !Number.isFinite(n) || n <= 0 ? null : n; };
 
 function TokenLine({ a }: { a: Account }) {
   const { connectAccount, syncing } = useStore();
@@ -104,13 +109,8 @@ function Row({ a }: { a: Account }) {
   const [confirm, setConfirm] = useState(false);
   const num = (v: string, fallback: number) => Math.max(1, Math.round(Number(v)) || fallback);
   const demo = mode === 'demo';
-  const rule = (key: 'ruleTargetPct' | 'ruleDailyPct' | 'ruleMaxPct', label: string, hint: string, value?: number) => (
-    <div className="fld" style={{ flex: '1 1 150px' }}>
-      <label className="lbl" htmlFor={`${key}-${a.id}`}>{label}</label>
-      <input id={`${key}-${a.id}`} inputMode="decimal" placeholder={hint} defaultValue={pctValue(value)} disabled={demo}
-        onBlur={e => { const v = parsePct(e.target.value); if (v !== (value ?? null)) void updateAccount(a.id, { [key]: v } as never); }} />
-    </div>
-  );
+  const [draft, setDraft] = useState(() => draftFrom(a));
+  const [saved, setSaved] = useState(false);
   return (
     <div className="pick-row col" style={{ gap: 12 }}>
       <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
@@ -138,18 +138,19 @@ function Row({ a }: { a: Account }) {
       {!demo && <TokenLine a={a} />}
 
       <details>
-        <summary className="lbl" style={{ cursor: 'pointer' }}>Challenge rules (profit target, daily loss, max loss)</summary>
-        <div className="col" style={{ gap: 10, marginTop: 10 }}>
-          <div className="lbl" style={{ fontSize: 12, lineHeight: 1.5 }}>Enter the rules of this challenge as a percent of the starting balance, for example 8, 5 and 10. Orbit then shows how much room is left on Overview and Accounts. Leave a box empty if a rule does not apply.</div>
-          <div className="wrap" style={{ gap: 14 }}>
-            {rule('ruleTargetPct', 'Profit target %', 'e.g. 8', a.ruleTargetPct)}
-            {rule('ruleDailyPct', 'Max daily loss %', 'e.g. 5', a.ruleDailyPct)}
-            {rule('ruleMaxPct', 'Max total loss %', 'e.g. 10', a.ruleMaxPct)}
-            <div className="fld" style={{ flex: '1 1 170px' }}>
+        <summary className="lbl" style={{ cursor: 'pointer' }}>Drawdown rules{a.ruleDailyPct || a.ruleMaxPct ? ` (daily ${a.ruleDailyPct ?? 'none'}%, max ${a.ruleMaxPct ?? 'none'}%)` : ' (not set)'}</summary>
+        <div className="col" style={{ gap: 14, marginTop: 12 }}>
+          <RulesFields value={draft} onChange={d => { setDraft(d); setSaved(false); }} />
+          <div className="rules-grid">
+            <div className="fld">
               <label className="lbl" htmlFor={`ib-${a.id}`}>Starting balance</label>
               <input id={`ib-${a.id}`} inputMode="decimal" defaultValue={a.initialBalance || ''} disabled={demo}
                 onBlur={e => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0 && v !== a.initialBalance) void updateAccount(a.id, { initialBalance: v }); }} />
             </div>
+          </div>
+          <div className="row" style={{ gap: 10 }}>
+            <button type="button" className="btn sm pri" onClick={() => { void updateAccount(a.id, rulesFrom(draft)); setSaved(true); }}>Save rules</button>
+            {saved && <span className="lbl" role="status">Saved</span>}
           </div>
         </div>
       </details>

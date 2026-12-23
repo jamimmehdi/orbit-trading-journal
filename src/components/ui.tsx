@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import type { Account, AccountStatus, Side } from '../types';
+import { useTheme } from '../lib/theme';
 
 export const symbolGradient = (sym: string): string => {
   const palette = [
@@ -32,7 +33,7 @@ export function StatusBadge({ account }: { account: Account }) {
 
 export function PageHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
-    <div className="wrap between" style={{ gap: 16, alignItems: 'center' }}>
+    <div className="wrap between page-head" style={{ gap: 16, alignItems: 'center' }}>
       <div><div className="eyebrow">{eyebrow}</div><h1 className="disp h1">{title}</h1></div>
       {children && <div className="wrap" style={{ gap: 10, alignItems: 'center' }}>{children}</div>}
     </div>
@@ -41,6 +42,18 @@ export function PageHeader({ eyebrow, title, children }: { eyebrow: string; titl
 
 export function Ring({ pct, label, big, sub, from, to }: { pct: number; label: string; big: string; sub: string; from: string; to: string }) {
   const id = useId();
+  const theme = useTheme();
+  if (theme === 'terminal') {
+    // flat progress bar instead of a ring
+    const danger = to === '#fb7185';
+    return (
+      <div className="meter" role="img" aria-label={`${label} ${big}`}>
+        <div className="row between"><span className="lbl">{label}</span><b className="num">{big}</b></div>
+        <div className="meter-track"><div style={{ width: `${Math.max(1, Math.min(100, pct))}%`, background: danger ? '#fbbf24' : 'var(--pos)' }} /></div>
+        <div className="lbl">{sub}</div>
+      </div>
+    );
+  }
   const C = 2 * Math.PI * 34;
   const dash = `${(Math.max(pct, 2) / 100) * C} ${C}`;
   return (
@@ -48,7 +61,7 @@ export function Ring({ pct, label, big, sub, from, to }: { pct: number; label: s
       <svg width="84" height="84" viewBox="0 0 88 88" role="img" aria-label={`${label} ${big}`} style={{ flex: 'none' }}>
         <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={from} /><stop offset="1" stopColor={to} /></linearGradient></defs>
         <circle cx="44" cy="44" r="34" fill="none" stroke="#fff" strokeOpacity=".08" strokeWidth="9" />
-        <circle cx="44" cy="44" r="34" fill="none" stroke={`url(#${id})`} strokeWidth="9" strokeLinecap="round" strokeDasharray={dash} transform="rotate(-90 44 44)" style={{ filter: 'drop-shadow(0 0 5px rgba(45,212,191,.5))' }} />
+        <circle cx="44" cy="44" r="34" fill="none" stroke={`url(#${id})`} strokeWidth="9" strokeLinecap="round" strokeDasharray={dash} transform="rotate(-90 44 44)" style={{ filter: 'drop-shadow(0 0 5px rgba(var(--accent-rgb),.5))' }} />
         <text x="44" y="49" textAnchor="middle" fontSize="16" fontWeight="700" fill="#eef2f8" fontFamily="'Space Grotesk',sans-serif">{big}</text>
       </svg>
       <div><div style={{ fontWeight: 600, fontSize: 14 }}>{label}</div><div className="lbl" style={{ marginTop: 3, fontSize: 13 }}>{sub}</div></div>
@@ -76,6 +89,6 @@ export function Bar({ pct, gradient }: { pct: number; gradient: string }) {
 }
 
 export const GRAD = {
-  green: 'linear-gradient(90deg,#2dd4bf,#4ade80)', blue: 'linear-gradient(90deg,#60a5fa,#a78bfa)',
-  rose: 'linear-gradient(90deg,#fb7185,#f97316)', gold: 'linear-gradient(90deg,#fbbf24,#f59e0b)', violet: 'linear-gradient(90deg,#6366f1,#a78bfa)'
+  green: 'var(--grad-pos)', blue: 'linear-gradient(90deg,#60a5fa,#a78bfa)',
+  rose: 'var(--grad-neg)', gold: 'linear-gradient(90deg,#fbbf24,#f59e0b)', violet: 'linear-gradient(90deg,#6366f1,#a78bfa)'
 };

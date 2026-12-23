@@ -8,6 +8,8 @@ import { Bar, GRAD, PageHeader, Ring, SidePill, Spark, SymbolBadge, StatusBadge,
 import { EquityChart } from '../components/EquityChart';
 import { MonthCalendar, type CalCell } from '../components/MonthCalendar';
 import { TradeCard } from '../components/TradeCard';
+import { DrawdownGuard } from '../components/DrawdownGuard';
+import { computeDrawdown } from '../lib/drawdown';
 
 // The Shell asks for an account first; remount when it changes so month and chart state never leak between accounts.
 export default function Overview() {
@@ -48,16 +50,18 @@ function OverviewBody({ account }: { account: Account }) {
 
   const last10 = stats.results.slice(-10);
   const targetPct = account.profitTarget !== undefined ? ((account.balance - account.initialBalance) / Math.max(1, account.profitTarget - account.initialBalance)) * 100 : null;
-  const ddUsed = account.maxDrawdownBuffer && account.maxDrawdownLeft !== undefined ? Math.max(0, Math.min(100, 100 - (account.maxDrawdownLeft / account.maxDrawdownBuffer) * 100)) : null;
 
-  const dailyUsed = account.dailyLossLimit && account.dailyDrawdownLeft !== undefined
-    ? Math.max(0, Math.min(100, 100 - (account.dailyDrawdownLeft / account.dailyLossLimit) * 100)) : null;
+  // the chart plots cumulative net profit, so shift the breach level from money to that scale
+  const daily = computeDrawdown(account, trades)?.daily;
+  const breach = daily && account.status !== 'failed' ? daily.floor - (account.balance - (stats.equity[stats.equity.length - 1] ?? 0)) : undefined;
 
   return (
     <>
       <PageHeader eyebrow={latest ? fmtLong(latest.closeTime) : 'No trades yet'} title="Overview">
         <Link to="/trades" className="btn pri">Open trade log</Link>
       </PageHeader>
+
+      <DrawdownGuard account={account} trades={trades} />
 
       <div className="wrap" style={{ gap: 18 }}>
         <section className="g p26" style={{ flex: '2 1 600px', minWidth: 0 }}>
@@ -85,6 +89,7 @@ function OverviewBody({ account }: { account: Account }) {
           )}
           <EquityChart
             equity={stats.equity}
+            breach={breach}
             tipIndex={stats.count}
             tipTitle={latest ? `Trade ${stats.count} - ${latest.symbol} ${latest.side === 'BUY' ? 'Buy' : 'Sell'}` : ''}
             tipValue={latest ? money(latest.net, { sign: true }) : ''}
@@ -99,20 +104,11 @@ function OverviewBody({ account }: { account: Account }) {
               <Ring label="Profit target" big={`${Math.min(100, Math.max(0, Math.round(targetPct)))}%`} pct={targetPct} sub={`${money(account.profitTarget, { decimals: 0 })} target`} from="#2dd4bf" to="#4ade80" />
             )}
             <Ring label="Win rate" big={`${Math.round(stats.winRate)}%`} pct={stats.winRate} sub={`${stats.wins} of ${stats.count} trades won`} from="#60a5fa" to="#a78bfa" />
-            {dailyUsed !== null && (
-              <Ring label="Daily loss used" big={`${Math.round(dailyUsed)}%`} pct={dailyUsed} sub={`${money(account.dailyDrawdownLeft ?? 0)} left today of ${money(account.dailyLossLimit ?? 0, { decimals: 0 })}`} from="#fbbf24" to="#fb7185" />
-            )}
-            {ddUsed !== null && (
-              <Ring label="Drawdown used" big={`${Math.round(ddUsed)}%`} pct={ddUsed} sub={`${money(account.maxDrawdownLeft ?? 0)} buffer left`} from="#fbbf24" to="#fb7185" />
-            )}
-            {(dailyUsed !== null || (ddUsed !== null && account.ruleMaxPct)) && (
-              <div className="lbl" style={{ fontSize: 12, lineHeight: 1.5 }}>Estimated from closed trades. Your firm may count open trades and reset at a different time, so check its dashboard for the official figure.</div>
-            )}
           </div>
         </section>
       </div>
 
-      <section className="grid-auto" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }} aria-label="Key numbers">
+      <section className="grid-auto kpis" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }} aria-label="Key numbers">
         {kpis.map(k => (
           <div key={k.label} className="g" style={{ padding: '18px 18px 12px', borderRadius: 18 }}>
             <div className="lbl">{k.label}</div>

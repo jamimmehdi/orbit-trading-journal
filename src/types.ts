@@ -7,7 +7,7 @@ export interface Account {
   id: string;            // platform account id
   login: string;
   nickname: string;
-  challenge: string;     // e.g. "Two Step Pro"
+  challenge: string;     // e.g. "Two Step"
   phase: number;         // current phase (1-based)
   phases: number;        // total evaluation phases before funded
   status: AccountStatus;
@@ -23,6 +23,18 @@ export interface Account {
   ruleTargetPct?: number;  // challenge rules you set per account, as % of the starting balance
   ruleDailyPct?: number;
   ruleMaxPct?: number;
+  ruleMaxType?: 'static' | 'trailing_lock' | 'trailing';
+  ruleDailyBasis?: 'day' | 'initial';
+  ruleResetTime?: string;  // HH:MM in ruleResetTz
+  ruleResetTz?: string;
+  ruleCautionPct?: number; // zone thresholds: % of the limit still left
+  ruleDangerPct?: number;
+  ruleFloatPct?: number;   // max open (floating) loss, % of the starting balance
+  dayStartValue?: number;  // today's day-start value copied from the firm's dashboard
+  dayStartAt?: string;     // when it was entered (ISO); ignored after the next reset
+  equity?: number;         // equity at the last sync, when the API provides it
+  peakEquity?: number;
+  lastSyncAt?: string;     // ISO
   tokenExpiresAt?: string; // when the Match-Trader API token stops working (ISO)
   tokenStatus?: 'ok' | 'invalid';
   startedAt?: string;
@@ -32,6 +44,22 @@ export interface Account {
   sample?: boolean;      // made-up example account (demo mode only)
   note?: string;
   lastSync?: string;
+}
+
+/** The editable challenge rules. null = not set / rule does not apply. */
+export interface RuleSet {
+  ruleTargetPct?: number | null;
+  ruleDailyPct?: number | null;
+  ruleMaxPct?: number | null;
+  ruleMaxType?: 'static' | 'trailing_lock' | 'trailing' | null;
+  ruleDailyBasis?: 'day' | 'initial' | null;
+  ruleResetTime?: string | null;
+  ruleResetTz?: string | null;
+  ruleCautionPct?: number | null;
+  ruleDangerPct?: number | null;
+  ruleFloatPct?: number | null;
+  dayStartValue?: number | null;
+  dayStartAt?: string | null;
 }
 
 export interface Trade {

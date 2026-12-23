@@ -19,7 +19,7 @@ function VBars({ items, height = 190 }: { items: { label: string; sub?: string; 
         {items.map(i => (
           <div key={i.label} className="col" style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 6 }}>
             <span className={`num ${i.value >= 0 ? 'pos' : 'neg'}`} style={{ fontSize: 12, fontWeight: 700 }}>{i.text}</span>
-            <div style={{ width: '58%', minWidth: 22, height: Math.max(3, (Math.abs(i.value) / max) * (height - 40)), borderRadius: '10px 10px 0 0', background: i.value >= 0 ? 'linear-gradient(180deg,#4ade80,#2dd4bf)' : 'linear-gradient(180deg,#fb7185,#f97316)', boxShadow: '0 0 22px rgba(45,212,191,.25)' }} />
+            <div style={{ width: '58%', minWidth: 22, height: Math.max(3, (Math.abs(i.value) / max) * (height - 40)), borderRadius: '10px 10px 0 0', background: i.value >= 0 ? 'var(--col-pos)' : 'var(--col-neg)', boxShadow: '0 0 22px rgba(var(--accent-rgb),.25)' }} />
           </div>
         ))}
       </div>
@@ -112,7 +112,7 @@ export default function Analytics() {
         <div className="wrap" style={{ gap: 18 }}>
           <Card title="Result distribution" sub="Number of trades by P/L size">
             <div className="row" style={{ alignItems: 'flex-end', gap: 10, height: 180, borderBottom: '1px solid rgba(255,255,255,.1)' }}>
-              {dist.map(d => <div key={d.label} className="col" style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 6 }}><span className="num" style={{ fontSize: 12, fontWeight: 700 }}>{d.count}</span><div style={{ width: '62%', minWidth: 24, height: Math.max(3, (d.count / maxDist) * 120), borderRadius: '8px 8px 0 0', background: d.win ? 'linear-gradient(180deg,#4ade80,#2dd4bf)' : 'linear-gradient(180deg,#fb7185,#f97316)' }} /></div>)}
+              {dist.map(d => <div key={d.label} className="col" style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%', gap: 6 }}><span className="num" style={{ fontSize: 12, fontWeight: 700 }}>{d.count}</span><div style={{ width: '62%', minWidth: 24, height: Math.max(3, (d.count / maxDist) * 120), borderRadius: '8px 8px 0 0', background: d.win ? 'var(--col-pos)' : 'var(--col-neg)' }} /></div>)}
             </div>
             <div className="row" style={{ gap: 10, paddingTop: 8 }}>{dist.map(d => <div key={d.label} className="lbl" style={{ flex: 1, textAlign: 'center', fontSize: 11 }}>{d.label}</div>)}</div>
           </Card>
@@ -169,7 +169,7 @@ export default function Analytics() {
         <>
           <div className="wrap" style={{ gap: 18 }}>
             <Card title="How long you hold trades" sub="Average time open, winners against losers">
-              {[{ k: 'Winners', n: hold.winCount, s: hold.winners, g: 'linear-gradient(90deg,#2dd4bf,#4ade80)', c: 'pos' }, { k: 'Losers', n: hold.lossCount, s: hold.losers, g: 'linear-gradient(90deg,#fb7185,#f97316)', c: 'neg' }].map(r => {
+              {[{ k: 'Winners', n: hold.winCount, s: hold.winners, g: 'var(--grad-pos)', c: 'pos' }, { k: 'Losers', n: hold.lossCount, s: hold.losers, g: 'var(--grad-neg)', c: 'neg' }].map(r => {
                 const max = Math.max(hold.winners, hold.losers, 1);
                 return <div key={r.k} style={{ marginBottom: 22 }}><div className="row between" style={{ fontSize: 14, marginBottom: 9 }}><span>{r.k} ({r.n} trades)</span><span className={`num ${r.c} disp`} style={{ fontWeight: 700, fontSize: 16 }}>{r.n ? secondsToText(r.s) : '-'}</span></div><div style={{ height: 16, borderRadius: 8, background: 'rgba(255,255,255,.07)' }}><div style={{ height: 16, borderRadius: 8, width: `${(r.s / max) * 100}%`, background: r.g }} /></div></div>;
               })}

@@ -66,7 +66,7 @@ function TradesBody() {
         <button type="button" className="btn" onClick={exportCsv} disabled={rows.length === 0}>Export CSV</button>
       </PageHeader>
 
-      <section className="grid-auto" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14 }} aria-label="Totals for the filtered trades">
+      <section className="grid-auto kpis" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14 }} aria-label="Totals for the filtered trades">
         {[
           { label: 'Trades', value: String(s.count), cls: '' },
           { label: 'Net P/L', value: money(s.net, { sign: true }), cls: s.net >= 0 ? 'pos' : 'neg' },

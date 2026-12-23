@@ -162,6 +162,15 @@ async function syncOne(admin: Json, userId: string, accountId: string, stored: s
 
     await admin.from('accounts').update({ balance: num(summary.balance) ?? 0, last_sync: new Date(now).toISOString(), token_status: 'ok' })
       .eq('user_id', userId).eq('id', accountId);
+
+    // equity includes open trades; the drawdown guard uses it. Saved separately so that a database without the new
+    // columns (setup.sql not re-run yet) still syncs.
+    const equity = num(summary.equity);
+    if (equity !== null && Number.isFinite(equity)) {
+      const { data: p } = await admin.from('accounts').select('peak_equity').eq('user_id', userId).eq('id', accountId).maybeSingle();
+      await admin.from('accounts').update({ equity, peak_equity: Math.max(equity, Number(p?.peak_equity) || 0) })
+        .eq('user_id', userId).eq('id', accountId);
+    }
     return { accountId, trades: rows.length };
   } catch (e) {
     // an expired or revoked token: flag the account so the app can ask for a new one

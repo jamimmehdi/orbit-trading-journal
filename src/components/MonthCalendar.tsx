@@ -45,19 +45,19 @@ export function MonthCalendar({ year, month, cells, selected, onSelect, onMonth 
           let bg = 'rgba(255,255,255,.04)', border = '1px solid transparent', color = '#9aa6b8';
           if (c?.tone === 'pos') { bg = 'rgba(74,222,128,.16)'; border = '1px solid rgba(74,222,128,.5)'; color = '#eef2f8'; }
           if (c?.tone === 'neg') { bg = 'rgba(251,113,133,.14)'; border = '1px solid rgba(251,113,133,.5)'; color = '#eef2f8'; }
-          if (c?.tone === 'mark') { bg = 'rgba(45,212,191,.14)'; border = '1px solid rgba(45,212,191,.45)'; color = '#eef2f8'; }
+          if (c?.tone === 'mark') { bg = 'rgba(var(--accent-rgb),.14)'; border = '1px solid rgba(var(--accent-rgb),.45)'; color = '#eef2f8'; }
           if (c?.tone === 'trade') { border = '1px dashed rgba(255,255,255,.3)'; }
-          if (isSel) { bg = 'linear-gradient(135deg,rgba(45,212,191,.35),rgba(124,92,255,.3))'; border = '1.5px solid #2dd4bf'; color = '#fff'; }
+          if (isSel) { bg = 'var(--sel-bg)'; border = '1.5px solid var(--c1)'; color = '#fff'; }
           const content = (
             <>
               <div style={{ fontSize: 11, color: isSel ? '#fff' : '#9aa6b8' }}>{d}</div>
               {c?.label && <div className={`num ${c.tone === 'pos' ? 'pos' : c.tone === 'neg' ? 'neg' : ''}`} style={{ fontSize: 11, fontWeight: 600 }}>{c.label}</div>}
             </>
           );
-          const style = { minHeight: 54, borderRadius: 10, padding: '6px 2px', background: bg, border, color, boxShadow: isSel ? '0 0 18px rgba(45,212,191,.4)' : undefined, font: 'inherit' } as const;
+          const style = { minHeight: 54, borderRadius: 10, padding: '6px 2px', background: bg, border, color, boxShadow: isSel ? '0 0 18px rgba(var(--accent-rgb),.4)' : undefined, font: 'inherit' } as const;
           return onSelect
-            ? <button key={key} type="button" style={style} onClick={() => onSelect(key)} aria-label={`${key}${c?.label ? ` ${c.label}` : ''}`} aria-pressed={isSel}>{content}</button>
-            : <div key={key} style={style}>{content}</div>;
+            ? <button key={key} type="button" className="cal-cell" style={style} onClick={() => onSelect(key)} aria-label={`${key}${c?.label ? ` ${c.label}` : ''}`} aria-pressed={isSel}>{content}</button>
+            : <div key={key} className="cal-cell" style={style}>{content}</div>;
         })}
       </div>
     </div>

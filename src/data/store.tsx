@@ -1,10 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Account, JournalDay, Trade, TradePatch } from '../types';
+import type { Account, JournalDay, RuleSet, Trade, TradePatch } from '../types';
 import { sampleAccounts, sampleTrades } from './sample';
 import { supabase, isCloud } from '../lib/supabase';
 import { dayToRow, patchToRow, rowToAccount, rowToDay, rowToTrade } from './mapping';
 import { applyRules } from '../lib/rules';
-import { dayKey } from '../lib/format';
 
 interface Store {
   mode: 'demo' | 'cloud';
@@ -43,8 +42,19 @@ export interface ConnectInput {
   phases: number;
   initialBalance: number | null;
   linkTo: string | null;          // id of an account whose challenge journey this one continues
+  rules?: RuleSet | null;         // drawdown rules to save on the new account
 }
-export type AccountPatch = Partial<Pick<Account, 'status' | 'phase' | 'phases' | 'initialBalance' | 'groupId' | 'ruleTargetPct' | 'ruleDailyPct' | 'ruleMaxPct'>>;
+export type AccountPatch = Partial<Pick<Account, 'status' | 'phase' | 'phases' | 'initialBalance' | 'groupId'>> & RuleSet;
+
+const COLUMNS: Record<string, string> = {
+  initialBalance: 'initial_balance', groupId: 'group_id', ruleTargetPct: 'rule_target_pct', ruleDailyPct: 'rule_daily_pct', ruleMaxPct: 'rule_max_pct',
+  ruleMaxType: 'rule_max_type', ruleDailyBasis: 'rule_daily_basis', ruleResetTime: 'rule_reset_time', ruleResetTz: 'rule_reset_tz',
+  ruleCautionPct: 'rule_caution_pct', ruleDangerPct: 'rule_danger_pct', ruleFloatPct: 'rule_float_pct', dayStartValue: 'day_start_value', dayStartAt: 'day_start_at'
+};
+const toRow = (patch: AccountPatch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [COLUMNS[k] ?? k, v]));
+// in the app a cleared rule is "undefined"; in the database it is null
+const local = (patch: AccountPatch) => Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v ?? undefined])) as Partial<Account>;
+const SQL_HINT = 'Could not save the drawdown rules. Run the latest supabase/setup.sql in the Supabase SQL Editor, then try again.';
 
 interface SyncResult { accountId: string; trades: number; error?: string }
 
@@ -80,6 +90,7 @@ interface DemoState {
   removed: string[];
   disabled: string[];                 // accounts not added to Orbit
   days: JournalDay[];
+  rules?: Record<string, AccountPatch>;
 }
 const demoDefaults = (): DemoState => ({ patches: {}, archived: [], removed: [], disabled: ['900005'], days: [] });
 
@@ -149,20 +160,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (isCloud) void loadCloud(); }, [loadCloud]);
 
   // ---- derived data ----
-  // today's closed P/L per account (display time zone), used to estimate the daily-loss rule
-  const todayNet = useMemo(() => {
-    const today = dayKey(new Date().toISOString());
-    const m = new Map<string, number>();
-    for (const t of cloudTrades) if (dayKey(t.closeTime) === today) m.set(t.accountId, (m.get(t.accountId) ?? 0) + t.net);
-    return m;
-  }, [cloudTrades]);
+  // the daily limit rolls over at the firm's reset time, so recompute once a minute even when nothing else changes
+  const [minute, setMinute] = useState(0);
+  useEffect(() => { const id = setInterval(() => setMinute(m => m + 1), 60_000); return () => clearInterval(id); }, []);
 
   const allAccounts = useMemo(() => {
-    if (mode === 'cloud') return cloudAccounts.map(a => applyRules(a, todayNet.get(a.id) ?? 0));
-    return sampleAccounts.filter(a => !demo.removed.includes(a.id)).map(a => ({
-      ...a, archived: demo.archived.includes(a.id), enabled: !demo.disabled.includes(a.id)
-    }));
-  }, [mode, cloudAccounts, demo, todayNet]);
+    if (mode === 'cloud') return cloudAccounts.map(a => applyRules(a, cloudTrades));
+    return sampleAccounts.filter(a => !demo.removed.includes(a.id)).map(a => {
+      const merged: Account = { ...a, ...local(demo.rules?.[a.id] ?? {}), archived: demo.archived.includes(a.id), enabled: !demo.disabled.includes(a.id) };
+      return applyRules(merged, sampleTrades);
+    });
+  }, [mode, cloudAccounts, cloudTrades, demo, minute]);
 
   const added = useMemo(() => allAccounts.filter(a => a.enabled), [allAccounts]);
   const accounts = useMemo(() => added.filter(a => !a.archived), [added]);
@@ -282,6 +290,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (link && !link.groupId) await supabase!.from('accounts').update({ group_id: link.id }).eq('id', link.id); // start the journey on the older account too
       await loadCloud();
       setSyncNote(summarize(r.results));
+      const id = r.results[0]?.accountId;
+      if (input.rules && id) {
+        const { error: e } = await supabase!.from('accounts').update(toRow(input.rules)).eq('id', id);
+        if (e) return `The account is connected. ${SQL_HINT}`;
+        await loadCloud(true);
+      }
       return r.results[0]?.error ?? null;
     } finally {
       setSyncing(false);
@@ -306,14 +320,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [mode, loadCloud, autoSync, arm]);
 
   const updateAccount = useCallback(async (id: string, patch: AccountPatch) => {
-    if (mode === 'demo') return;
-    setCloudAccounts(prev => prev.map(a => (a.id === id ? { ...a, ...patch } : a)));
-    const m: Record<string, string> = { initialBalance: 'initial_balance', groupId: 'group_id', ruleTargetPct: 'rule_target_pct', ruleDailyPct: 'rule_daily_pct', ruleMaxPct: 'rule_max_pct' };
-    const row: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(patch)) row[m[k] ?? k] = v;
-    const { error: e } = await supabase!.from('accounts').update(row).eq('id', id);
-    if (e) setError(e.message);
-  }, [mode]);
+    if (mode === 'demo') {
+      setDemo(prev => { const next = { ...prev, rules: { ...prev.rules, [id]: { ...prev.rules?.[id], ...patch } } }; saveDemo(next); return next; });
+      return;
+    }
+    setCloudAccounts(prev => prev.map(a => (a.id === id ? { ...a, ...local(patch) } : a)));
+    const { error: e } = await supabase!.from('accounts').update(toRow(patch)).eq('id', id);
+    if (e) { setError(/column/i.test(e.message) ? SQL_HINT : e.message); await loadCloud(true); }
+  }, [mode, loadCloud]);
 
   // auto-sync: while Orbit is open, re-check the viewed account every 5 minutes and when the tab comes back into view.
   // One account at a time keeps well inside Match-Trader's 20 requests per minute.
@@ -329,7 +343,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const fresh = t.data.map(rowToTrade);
       setCloudTrades(prev => { const have = new Set(prev.filter(x => x.accountId === id).map(x => x.id)); const add = fresh.filter(x => !have.has(x.id)); return add.length ? [...prev, ...add] : prev; });
     }
-    if (!a.error && a.data) { const acc = rowToAccount(a.data); setCloudAccounts(prev => prev.map(x => (x.id === id ? { ...x, balance: acc.balance, lastSync: acc.lastSync } : x))); }
+    if (!a.error && a.data) { const acc = rowToAccount(a.data); setCloudAccounts(prev => prev.map(x => (x.id === id ? { ...x, balance: acc.balance, equity: acc.equity, peakEquity: acc.peakEquity, lastSync: acc.lastSync, lastSyncAt: acc.lastSyncAt } : x))); }
   }, []);
 
   // A 1-second clock checks whether the next sync is due, so the countdown shown in the UI and the real sync share one source.
